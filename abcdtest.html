@@ -1,0 +1,599 @@
+<!doctype html>
+<html lang="th" class="h-full">
+ <head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Fabric Dye Simulator</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="/_sdk/element_sdk.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;500;600;700&amp;display=swap" rel="stylesheet">
+  <style>
+    body {
+      box-sizing: border-box;
+    }
+    
+    * {
+      font-family: 'Sarabun', sans-serif;
+    }
+    
+    .upload-zone {
+      transition: all 0.3s ease;
+    }
+    
+    .upload-zone:hover {
+      transform: translateY(-2px);
+    }
+    
+    .upload-zone.dragover {
+      border-color: #3b82f6;
+      background-color: #eff6ff;
+    }
+    
+    .preview-image {
+      max-height: 200px;
+      object-fit: contain;
+    }
+    
+    .result-canvas {
+      max-width: 100%;
+      max-height: 400px;
+      object-fit: contain;
+    }
+    
+    .fade-in {
+      animation: fadeIn 0.5s ease-out;
+    }
+    
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    
+    .pulse-btn {
+      animation: pulse 2s infinite;
+    }
+    
+    @keyframes pulse {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(59, 130, 246, 0.4); }
+      50% { box-shadow: 0 0 0 10px rgba(59, 130, 246, 0); }
+    }
+    
+    input[type="range"] {
+      -webkit-appearance: none;
+      height: 8px;
+      border-radius: 4px;
+    }
+    
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      cursor: pointer;
+      border: 2px solid white;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.2);
+    }
+  </style>
+  <style>@view-transition { navigation: auto; }</style>
+  <script src="/_sdk/data_sdk.js" type="text/javascript"></script>
+ </head>
+ <body class="h-full bg-slate-50 overflow-auto">
+  <div id="app-wrapper" class="w-full min-h-full"><!-- Header -->
+   <header class="bg-white border-b border-slate-200 sticky top-0 z-10">
+    <div class="max-w-6xl mx-auto px-4 py-4">
+     <div class="flex items-center gap-3">
+      <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-blue-500 to-indigo-600 flex items-center justify-center">
+       <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" viewbox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 21a4 4 0 01-4-4V5a2 2 0 012-2h4a2 2 0 012 2v12a4 4 0 01-4 4zm0 0h12a2 2 0 002-2v-4a2 2 0 00-2-2h-2.343M11 7.343l1.657-1.657a2 2 0 012.828 0l2.829 2.829a2 2 0 010 2.828l-8.486 8.485M7 17h.01" />
+       </svg>
+      </div>
+      <div>
+       <h1 id="app-title" class="text-xl font-bold text-slate-800">จำลองการย้อมผ้า</h1>
+       <p class="text-sm text-slate-500">อัปโหลดสีและผ้า เพื่อดูผลลัพธ์การย้อม</p>
+      </div>
+     </div>
+    </div>
+   </header><!-- Main Content -->
+   <main class="max-w-6xl mx-auto px-4 py-8"><!-- Upload Section -->
+    <div class="grid md:grid-cols-2 gap-6 mb-8"><!-- Color Upload -->
+     <div class="bg-white rounded-2xl p-6 shadow-sm border border-slate-200">
+      <div class="flex items-center gap-2 mb-4">
+       <div class="w-8 h-8 rounded-lg bg-rose-100 flex items-center justify-center">
+        <svg class="w-5 h-5 text-rose-600" fill="none" stroke="currentColor" viewbox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 21a4 4 0 01-4-4V5a2 2 0 012-2h4a2 2 0 012 2v12a4 4 0 01-4 4zm0 0h12a2 2 0 002-2v-4a2 2 0 00-2-2h-2.343M11 7.343l1.657-1.657a2 2 0 012.828 0l2.829 2.829a2 2 0 010 2.828l-8.486 8.485M7 17h.01" />
+        </svg>
+       </div>
+       <h2 id="color-section-title" class="text-lg font-semibold text-slate-800">นำเข้าสี</h2>
+      </div>
+      <div id="color-upload-zone" class="upload-zone border-2 border-dashed border-slate-300 rounded-xl p-6 text-center cursor-pointer bg-slate-50 hover:bg-slate-100"><input type="file" id="color-input" accept="image/*" class="hidden">
+       <div id="color-preview-container" class="hidden"><img id="color-preview" class="preview-image mx-auto rounded-lg mb-3" alt="Color preview">
+        <p class="text-sm text-slate-600 mb-2">สีที่ตรวจพบ:</p>
+        <div id="detected-color" class="w-16 h-16 rounded-xl mx-auto shadow-inner border-2 border-white"></div>
+        <p id="color-hex" class="text-sm font-mono text-slate-500 mt-2"></p>
+       </div>
+       <div id="color-placeholder">
+        <div class="w-16 h-16 rounded-full bg-gradient-to-br from-rose-400 to-orange-400 mx-auto mb-3 flex items-center justify-center">
+         <svg class="w-8 h-8 text-white" fill="none" stroke="currentColor" viewbox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
+         </svg>
+        </div>
+        <p class="text-slate-600 font-medium">คลิกหรือลากไฟล์มาวาง</p>
+        <p class="text-sm text-slate-400 mt-1">รองรับ JPG, PNG, WebP</p>
+       </div>
+      </div><!-- Manual Color Picker -->
+      <div class="mt-4 pt-4 border-t border-slate-200"><label class="flex items-center gap-2 text-sm text-slate-600 mb-2"> <span>หรือเลือกสีเอง:</span> </label>
+       <div class="flex items-center gap-3"><input type="color" id="manual-color" value="#e74c3c" class="w-12 h-12 rounded-lg cursor-pointer border-0"> <input type="text" id="manual-color-hex" value="#e74c3c" class="flex-1 px-3 py-2 border border-slate-300 rounded-lg text-sm font-mono focus:outline-none focus:ring-2 focus:ring-blue-500">
+       </div>
+      </div>
+     </div><!-- Fabric Upload -->
+     <div class="bg-white rounded-2xl p-6 shadow-sm border border-slate-200">
+      <div class="flex items-center gap-2 mb-4">
+       <div class="w-8 h-8 rounded-lg bg-blue-100 flex items-center justify-center">
+        <svg class="w-5 h-5 text-blue-600" fill="none" stroke="currentColor" viewbox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+        </svg>
+       </div>
+       <h2 id="fabric-section-title" class="text-lg font-semibold text-slate-800">นำเข้าผ้า</h2>
+      </div>
+      <div id="fabric-upload-zone" class="upload-zone border-2 border-dashed border-slate-300 rounded-xl p-6 text-center cursor-pointer bg-slate-50 hover:bg-slate-100"><input type="file" id="fabric-input" accept="image/*" class="hidden">
+       <div id="fabric-preview-container" class="hidden"><img id="fabric-preview" class="preview-image mx-auto rounded-lg" alt="Fabric preview">
+        <p class="text-sm text-slate-500 mt-2">✓ อัปโหลดสำเร็จ</p>
+       </div>
+       <div id="fabric-placeholder">
+        <div class="w-16 h-16 rounded-full bg-gradient-to-br from-blue-400 to-indigo-400 mx-auto mb-3 flex items-center justify-center">
+         <svg class="w-8 h-8 text-white" fill="none" stroke="currentColor" viewbox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
+         </svg>
+        </div>
+        <p class="text-slate-600 font-medium">คลิกหรือลากไฟล์มาวาง</p>
+        <p class="text-sm text-slate-400 mt-1">รองรับ JPG, PNG, WebP</p>
+       </div>
+      </div>
+     </div>
+    </div><!-- Controls -->
+    <div class="bg-white rounded-2xl p-6 shadow-sm border border-slate-200 mb-8">
+     <h3 class="text-lg font-semibold text-slate-800 mb-4">ปรับแต่งการย้อม</h3>
+     <div class="grid md:grid-cols-2 gap-6">
+      <div><label class="block text-sm font-medium text-slate-600 mb-2"> ความเข้มของสี (Intensity): <span id="intensity-value" class="text-blue-600 font-bold">100%</span> </label> <input type="range" id="intensity-slider" min="0" max="100" value="100" class="w-full bg-slate-200" style="background: linear-gradient(to right, #cbd5e1, #3b82f6);">
+      </div>
+      <div><label class="block text-sm font-medium text-slate-600 mb-2"> การดูดซับผ้า (Alpha): <span id="alpha-value" class="text-blue-600 font-bold">75%</span> </label> <input type="range" id="alpha-slider" min="0" max="100" value="75" class="w-full bg-slate-200" style="background: linear-gradient(to right, #cbd5e1, #3b82f6);">
+      </div>
+     </div><button id="process-btn" class="mt-6 w-full py-4 bg-gradient-to-r from-blue-500 to-indigo-600 text-white font-semibold rounded-xl hover:from-blue-600 hover:to-indigo-700 transition-all disabled:opacity-50 disabled:cursor-not-allowed pulse-btn"> <span class="flex items-center justify-center gap-2">
+       <svg class="w-5 h-5" fill="none" stroke="currentColor" viewbox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z" />
+       </svg> เริ่มจำลองการย้อมผ้า </span> </button>
+    </div><!-- Result Section -->
+    <div id="result-section" class="hidden bg-white rounded-2xl p-6 shadow-sm border border-slate-200 fade-in">
+     <div class="flex items-center justify-between mb-4">
+      <div class="flex items-center gap-2">
+       <div class="w-8 h-8 rounded-lg bg-green-100 flex items-center justify-center">
+        <svg class="w-5 h-5 text-green-600" fill="none" stroke="currentColor" viewbox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
+        </svg>
+       </div>
+       <h2 id="result-title" class="text-lg font-semibold text-slate-800">ผลลัพธ์การย้อมผ้า</h2>
+      </div><button id="download-btn" class="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-sm font-medium transition-colors flex items-center gap-2">
+       <svg class="w-4 h-4" fill="none" stroke="currentColor" viewbox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+       </svg> ดาวน์โหลด </button>
+     </div>
+     <div class="grid md:grid-cols-3 gap-4 mb-4">
+      <div class="text-center p-4 bg-slate-50 rounded-xl">
+       <p class="text-xs text-slate-500 mb-2">ผ้าต้นฉบับ</p><img id="original-thumb" class="max-h-24 mx-auto rounded-lg" alt="Original">
+      </div>
+      <div class="text-center p-4 bg-slate-50 rounded-xl flex items-center justify-center">
+       <div>
+        <p class="text-xs text-slate-500 mb-2">สีที่ใช้ย้อม</p>
+        <div id="used-color" class="w-12 h-12 rounded-lg mx-auto shadow-inner"></div>
+       </div>
+       <div class="mx-4">
+        <svg class="w-6 h-6 text-slate-400" fill="none" stroke="currentColor" viewbox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3" />
+        </svg>
+       </div>
+      </div>
+      <div class="text-center p-4 bg-slate-50 rounded-xl">
+       <p class="text-xs text-slate-500 mb-2">ผลลัพธ์</p>
+       <div class="w-12 h-12 rounded-lg mx-auto bg-gradient-to-br from-green-400 to-emerald-500 flex items-center justify-center">
+        <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" viewbox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
+        </svg>
+       </div>
+      </div>
+     </div>
+     <div class="bg-slate-50 rounded-xl p-4 flex items-center justify-center">
+      <canvas id="result-canvas" class="result-canvas rounded-lg shadow-lg"></canvas>
+     </div><!-- Color Info -->
+     <div class="mt-4 grid grid-cols-2 md:grid-cols-4 gap-3">
+      <div class="bg-slate-50 rounded-lg p-3 text-center">
+       <p class="text-xs text-slate-500">Intensity</p>
+       <p id="info-intensity" class="font-bold text-slate-800">100%</p>
+      </div>
+      <div class="bg-slate-50 rounded-lg p-3 text-center">
+       <p class="text-xs text-slate-500">Alpha</p>
+       <p id="info-alpha" class="font-bold text-slate-800">75%</p>
+      </div>
+      <div class="bg-slate-50 rounded-lg p-3 text-center">
+       <p class="text-xs text-slate-500">สี HEX</p>
+       <p id="info-hex" class="font-bold text-slate-800 font-mono">#E74C3C</p>
+      </div>
+      <div class="bg-slate-50 rounded-lg p-3 text-center">
+       <p class="text-xs text-slate-500">สี RGB</p>
+       <p id="info-rgb" class="font-bold text-slate-800 font-mono">231, 76, 60</p>
+      </div>
+     </div>
+    </div><!-- Formula Explanation -->
+    <div class="bg-white rounded-2xl p-6 shadow-sm border border-slate-200 mt-8">
+     <h3 class="text-lg font-semibold text-slate-800 mb-4">📐 สูตรการคำนวณสี (Absorption Model)</h3>
+     <div class="bg-slate-800 rounded-xl p-4 font-mono text-sm text-green-400 overflow-x-auto">
+      <p class="mb-2"><span class="text-slate-400">// ค่า absorption</span></p>
+      <p class="mb-2">a = α × I × mask</p>
+      <p class="mb-4"></p>
+      <p class="mb-2"><span class="text-slate-400">// สีผลลัพธ์</span></p>
+      <p class="text-yellow-300">R_out = R × (1 - a) + (R × dR) × a</p>
+      <p class="text-yellow-300">G_out = G × (1 - a) + (G × dG) × a</p>
+      <p class="text-yellow-300">B_out = B × (1 - a) + (B × dB) × a</p>
+     </div>
+     <div class="mt-4 text-sm text-slate-600">
+      <p><strong>α (Alpha)</strong> = ค่าการดูดซับของผ้า</p>
+      <p><strong>I (Intensity)</strong> = ความเข้มของสีย้อม</p>
+      <p><strong>dR, dG, dB</strong> = ค่าสีย้อมที่ normalized (0-1)</p>
+     </div>
+    </div>
+   </main>
+  </div>
+  <script>
+    // Default configuration
+    const defaultConfig = {
+      app_title: 'จำลองการย้อมผ้า',
+      color_section_title: 'นำเข้าสี',
+      fabric_section_title: 'นำเข้าผ้า',
+      result_title: 'ผลลัพธ์การย้อมผ้า',
+      background_color: '#f8fafc',
+      surface_color: '#ffffff',
+      text_color: '#1e293b',
+      primary_action_color: '#3b82f6',
+      secondary_action_color: '#64748b'
+    };
+
+    let config = { ...defaultConfig };
+
+    // State
+    let colorImage = null;
+    let fabricImage = null;
+    let detectedColor = { r: 231, g: 76, b: 60 };
+
+    // DOM Elements
+    const colorUploadZone = document.getElementById('color-upload-zone');
+    const colorInput = document.getElementById('color-input');
+    const colorPreviewContainer = document.getElementById('color-preview-container');
+    const colorPreview = document.getElementById('color-preview');
+    const colorPlaceholder = document.getElementById('color-placeholder');
+    const detectedColorDiv = document.getElementById('detected-color');
+    const colorHexText = document.getElementById('color-hex');
+
+    const fabricUploadZone = document.getElementById('fabric-upload-zone');
+    const fabricInput = document.getElementById('fabric-input');
+    const fabricPreviewContainer = document.getElementById('fabric-preview-container');
+    const fabricPreview = document.getElementById('fabric-preview');
+    const fabricPlaceholder = document.getElementById('fabric-placeholder');
+
+    const manualColor = document.getElementById('manual-color');
+    const manualColorHex = document.getElementById('manual-color-hex');
+
+    const intensitySlider = document.getElementById('intensity-slider');
+    const intensityValue = document.getElementById('intensity-value');
+    const alphaSlider = document.getElementById('alpha-slider');
+    const alphaValue = document.getElementById('alpha-value');
+
+    const processBtn = document.getElementById('process-btn');
+    const resultSection = document.getElementById('result-section');
+    const resultCanvas = document.getElementById('result-canvas');
+    const downloadBtn = document.getElementById('download-btn');
+
+    // Helper: Convert RGB to HEX
+    function rgbToHex(r, g, b) {
+      return '#' + [r, g, b].map(x => {
+        const hex = Math.round(x).toString(16);
+        return hex.length === 1 ? '0' + hex : hex;
+      }).join('');
+    }
+
+    // Helper: Convert HEX to RGB
+    function hexToRgb(hex) {
+      const result = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex);
+      return result ? {
+        r: parseInt(result[1], 16),
+        g: parseInt(result[2], 16),
+        b: parseInt(result[3], 16)
+      } : null;
+    }
+
+    // Get average color from image
+    function getAverageColor(img) {
+      const canvas = document.createElement('canvas');
+      const ctx = canvas.getContext('2d');
+      const size = 50;
+      canvas.width = size;
+      canvas.height = size;
+      ctx.drawImage(img, 0, 0, size, size);
+      
+      const imageData = ctx.getImageData(0, 0, size, size);
+      const data = imageData.data;
+      
+      let r = 0, g = 0, b = 0, count = 0;
+      
+      for (let i = 0; i < data.length; i += 4) {
+        r += data[i];
+        g += data[i + 1];
+        b += data[i + 2];
+        count++;
+      }
+      
+      return {
+        r: Math.round(r / count),
+        g: Math.round(g / count),
+        b: Math.round(b / count)
+      };
+    }
+
+    // Apply color to clothing using the absorption model
+    function applyColorToClothing(canvas, dyeColor, intensity, alpha) {
+      const ctx = canvas.getContext('2d');
+      const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+      const data = imageData.data;
+
+      const dr = dyeColor.r / 255;
+      const dg = dyeColor.g / 255;
+      const db = dyeColor.b / 255;
+
+      for (let i = 0; i < data.length; i += 4) {
+        const r = data[i] / 255;
+        const g = data[i + 1] / 255;
+        const b = data[i + 2] / 255;
+        const a = data[i + 3] / 255;
+
+        // Simple mask based on luminance (lighter areas absorb more dye)
+        const luminance = 0.299 * r + 0.587 * g + 0.114 * b;
+        const maskValue = Math.min(luminance * 1.5, 1);
+
+        if (maskValue > 0.05 && a > 0.5) {
+          // Absorption Model
+          const absorption = Math.min(alpha * intensity * maskValue, 1);
+
+          const rOut = r * (1 - absorption) + (r * dr) * absorption;
+          const gOut = g * (1 - absorption) + (g * dg) * absorption;
+          const bOut = b * (1 - absorption) + (b * db) * absorption;
+
+          data[i] = Math.round(Math.min(rOut * 255, 255));
+          data[i + 1] = Math.round(Math.min(gOut * 255, 255));
+          data[i + 2] = Math.round(Math.min(bOut * 255, 255));
+        }
+      }
+
+      ctx.putImageData(imageData, 0, 0);
+    }
+
+    // Update detected color display
+    function updateDetectedColor(color) {
+      detectedColor = color;
+      const hex = rgbToHex(color.r, color.g, color.b);
+      detectedColorDiv.style.backgroundColor = hex;
+      colorHexText.textContent = hex;
+      manualColor.value = hex;
+      manualColorHex.value = hex;
+    }
+
+    // Handle color image upload
+    function handleColorUpload(file) {
+      if (!file || !file.type.startsWith('image/')) return;
+      
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const img = new Image();
+        img.onload = () => {
+          colorImage = img;
+          colorPreview.src = e.target.result;
+          colorPreviewContainer.classList.remove('hidden');
+          colorPlaceholder.classList.add('hidden');
+          
+          const avgColor = getAverageColor(img);
+          updateDetectedColor(avgColor);
+        };
+        img.src = e.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    // Handle fabric image upload
+    function handleFabricUpload(file) {
+      if (!file || !file.type.startsWith('image/')) return;
+      
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const img = new Image();
+        img.onload = () => {
+          fabricImage = img;
+          fabricPreview.src = e.target.result;
+          fabricPreviewContainer.classList.remove('hidden');
+          fabricPlaceholder.classList.add('hidden');
+        };
+        img.src = e.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    // Setup drag and drop
+    function setupDragDrop(zone, handler) {
+      zone.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        zone.classList.add('dragover');
+      });
+      
+      zone.addEventListener('dragleave', () => {
+        zone.classList.remove('dragover');
+      });
+      
+      zone.addEventListener('drop', (e) => {
+        e.preventDefault();
+        zone.classList.remove('dragover');
+        const file = e.dataTransfer.files[0];
+        handler(file);
+      });
+    }
+
+    // Event listeners
+    colorUploadZone.addEventListener('click', () => colorInput.click());
+    colorInput.addEventListener('change', (e) => handleColorUpload(e.target.files[0]));
+    setupDragDrop(colorUploadZone, handleColorUpload);
+
+    fabricUploadZone.addEventListener('click', () => fabricInput.click());
+    fabricInput.addEventListener('change', (e) => handleFabricUpload(e.target.files[0]));
+    setupDragDrop(fabricUploadZone, handleFabricUpload);
+
+    // Manual color picker
+    manualColor.addEventListener('input', (e) => {
+      const rgb = hexToRgb(e.target.value);
+      if (rgb) {
+        updateDetectedColor(rgb);
+      }
+    });
+
+    manualColorHex.addEventListener('input', (e) => {
+      let hex = e.target.value;
+      if (!hex.startsWith('#')) hex = '#' + hex;
+      const rgb = hexToRgb(hex);
+      if (rgb) {
+        updateDetectedColor(rgb);
+      }
+    });
+
+    // Sliders
+    intensitySlider.addEventListener('input', (e) => {
+      intensityValue.textContent = e.target.value + '%';
+    });
+
+    alphaSlider.addEventListener('input', (e) => {
+      alphaValue.textContent = e.target.value + '%';
+    });
+
+    // Process button
+    processBtn.addEventListener('click', () => {
+      if (!fabricImage) {
+        const errorMsg = document.createElement('div');
+        errorMsg.className = 'fixed top-4 right-4 bg-red-500 text-white px-4 py-2 rounded-lg shadow-lg z-50';
+        errorMsg.textContent = 'กรุณาอัปโหลดรูปผ้าก่อน';
+        document.body.appendChild(errorMsg);
+        setTimeout(() => errorMsg.remove(), 3000);
+        return;
+      }
+
+      // Show processing state
+      processBtn.disabled = true;
+      processBtn.innerHTML = '<span class="flex items-center justify-center gap-2"><svg class="animate-spin w-5 h-5" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg>กำลังประมวลผล...</span>';
+
+      setTimeout(() => {
+        // Setup canvas
+        resultCanvas.width = fabricImage.width;
+        resultCanvas.height = fabricImage.height;
+        const ctx = resultCanvas.getContext('2d');
+        ctx.drawImage(fabricImage, 0, 0);
+
+        // Apply color
+        const intensity = intensitySlider.value / 100;
+        const alpha = alphaSlider.value / 100;
+        applyColorToClothing(resultCanvas, detectedColor, intensity, alpha);
+
+        // Update result section
+        document.getElementById('original-thumb').src = fabricPreview.src;
+        const hex = rgbToHex(detectedColor.r, detectedColor.g, detectedColor.b);
+        document.getElementById('used-color').style.backgroundColor = hex;
+        document.getElementById('info-intensity').textContent = intensitySlider.value + '%';
+        document.getElementById('info-alpha').textContent = alphaSlider.value + '%';
+        document.getElementById('info-hex').textContent = hex;
+        document.getElementById('info-rgb').textContent = `${detectedColor.r}, ${detectedColor.g}, ${detectedColor.b}`;
+
+        // Show result
+        resultSection.classList.remove('hidden');
+        resultSection.scrollIntoView({ behavior: 'smooth' });
+
+        // Reset button
+        processBtn.disabled = false;
+        processBtn.innerHTML = '<span class="flex items-center justify-center gap-2"><svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>เริ่มจำลองการย้อมผ้าอีกครั้ง</span>';
+      }, 500);
+    });
+
+    // Download button
+    downloadBtn.addEventListener('click', () => {
+      const link = document.createElement('a');
+      link.download = 'dyed-fabric.png';
+      link.href = resultCanvas.toDataURL('image/png');
+      link.click();
+    });
+
+    // SDK Integration
+    async function onConfigChange(cfg) {
+      config = { ...defaultConfig, ...cfg };
+      
+      document.getElementById('app-title').textContent = config.app_title || defaultConfig.app_title;
+      document.getElementById('color-section-title').textContent = config.color_section_title || defaultConfig.color_section_title;
+      document.getElementById('fabric-section-title').textContent = config.fabric_section_title || defaultConfig.fabric_section_title;
+      document.getElementById('result-title').textContent = config.result_title || defaultConfig.result_title;
+      
+      // Apply colors
+      document.body.style.backgroundColor = config.background_color || defaultConfig.background_color;
+      
+      document.querySelectorAll('.bg-white').forEach(el => {
+        el.style.backgroundColor = config.surface_color || defaultConfig.surface_color;
+      });
+      
+      document.querySelectorAll('h1, h2, h3, .text-slate-800').forEach(el => {
+        el.style.color = config.text_color || defaultConfig.text_color;
+      });
+    }
+
+    function mapToCapabilities(cfg) {
+      return {
+        recolorables: [
+          {
+            get: () => cfg.background_color || defaultConfig.background_color,
+            set: (value) => { cfg.background_color = value; if (window.elementSdk) window.elementSdk.setConfig({ background_color: value }); }
+          },
+          {
+            get: () => cfg.surface_color || defaultConfig.surface_color,
+            set: (value) => { cfg.surface_color = value; if (window.elementSdk) window.elementSdk.setConfig({ surface_color: value }); }
+          },
+          {
+            get: () => cfg.text_color || defaultConfig.text_color,
+            set: (value) => { cfg.text_color = value; if (window.elementSdk) window.elementSdk.setConfig({ text_color: value }); }
+          },
+          {
+            get: () => cfg.primary_action_color || defaultConfig.primary_action_color,
+            set: (value) => { cfg.primary_action_color = value; if (window.elementSdk) window.elementSdk.setConfig({ primary_action_color: value }); }
+          },
+          {
+            get: () => cfg.secondary_action_color || defaultConfig.secondary_action_color,
+            set: (value) => { cfg.secondary_action_color = value; if (window.elementSdk) window.elementSdk.setConfig({ secondary_action_color: value }); }
+          }
+        ],
+        borderables: [],
+        fontEditable: undefined,
+        fontSizeable: undefined
+      };
+    }
+
+    function mapToEditPanelValues(cfg) {
+      return new Map([
+        ['app_title', cfg.app_title || defaultConfig.app_title],
+        ['color_section_title', cfg.color_section_title || defaultConfig.color_section_title],
+        ['fabric_section_title', cfg.fabric_section_title || defaultConfig.fabric_section_title],
+        ['result_title', cfg.result_title || defaultConfig.result_title]
+      ]);
+    }
+
+    // Initialize SDK
+    if (window.elementSdk) {
+      window.elementSdk.init({
+        defaultConfig,
+        onConfigChange,
+        mapToCapabilities,
+        mapToEditPanelValues
+      });
+    } else {
+      onConfigChange(defaultConfig);
+    }
+  </script>
+ <script>(function(){function c(){var b=a.contentDocument||a.contentWindow.document;if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'9c0e1196213198e2',t:'MTc2ODkwNjgzMi4wMDAwMDA='};var a=document.createElement('script');a.nonce='';a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+</html>
